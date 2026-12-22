@@ -1,0 +1,192 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email in ['mdfoysal22010@gmail.com', 'foysal09777@gmail.com'] &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() <= 100 &&
+        data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 64 &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        data.banned is bool &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('activeKey' in data) || (data.activeKey is string && data.activeKey.size() <= 64)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPublicConfig(data) {
+      return data.brandTitle is string && data.brandTitle.size() >= 1 && data.brandTitle.size() <= 64 &&
+        data.telegramUrl is string && data.telegramUrl.size() >= 8 && data.telegramUrl.size() <= 200 &&
+        data.updateEnabled is bool &&
+        data.forceUpdate is bool &&
+        data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 32 &&
+        data.updateTitle is string && data.updateTitle.size() <= 100 &&
+        data.updateMessage is string && data.updateMessage.size() <= 600 &&
+        data.downloadUrl is string && data.downloadUrl.size() >= 8 && data.downloadUrl.size() <= 300 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPrivateGateway(data) {
+      return data.serverUrl is string && data.serverUrl.size() >= 8 && data.serverUrl.size() <= 300 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLicenseKey(data) {
+      return data.code is string && data.code.size() >= 4 && data.code.size() <= 64 &&
+        data.label is string && data.label.size() <= 100 &&
+        data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 50 &&
+        data.banned is bool &&
+        (!('expiresAtMs' in data) || data.expiresAtMs is int) &&
+        data.boundDeviceIds is list && data.boundDeviceIds.size() <= 50 &&
+        (data.boundDeviceIds.size() == 0 || data.boundDeviceIds[0] is string) &&
+        data.boundUids is list && data.boundUids.size() <= 50 &&
+        (data.boundUids.size() == 0 || data.boundUids[0] is string) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. User device profiles (PII-isolated: owner or admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().banned == false &&
+        incoming().keys().hasAll(['userId', 'displayName', 'deviceId', 'deviceName', 'banned', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'displayName', 'deviceId', 'deviceName', 'activeKey', 'note', 'banned', 'createdAt', 'updatedAt']) &&
+        !('note' in incoming()) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().banned == existing().banned &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'deviceId', 'deviceName', 'activeKey', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Admin role marker documents (never client-writable)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list, create, update, delete: if false;
+    }
+
+    // 3. Public non-sensitive app configuration & update notices
+    match /app_config/{docId} {
+      allow get: if isValidId(docId) && isSignedIn() && docId == 'public';
+      allow list: if isSignedIn();
+      allow create: if isValidId(docId) &&
+        isAdmin() &&
+        docId == 'public' &&
+        incoming().keys().hasAll(['brandTitle', 'telegramUrl', 'updateEnabled', 'forceUpdate', 'versionName', 'updateTitle', 'updateMessage', 'downloadUrl', 'updatedAt']) &&
+        incoming().keys().hasOnly(['brandTitle', 'telegramUrl', 'updateEnabled', 'forceUpdate', 'versionName', 'updateTitle', 'updateMessage', 'downloadUrl', 'updatedAt']) &&
+        isValidPublicConfig(incoming());
+      allow update: if isValidId(docId) &&
+        isAdmin() &&
+        docId == 'public' &&
+        isValidPublicConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['brandTitle', 'telegramUrl', 'updateEnabled', 'forceUpdate', 'versionName', 'updateTitle', 'updateMessage', 'downloadUrl', 'updatedAt']);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // 4. Hidden gateway endpoint (Admin-only read & write)
+    match /admin_private/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(docId) &&
+        isAdmin() &&
+        docId == 'gateway' &&
+        incoming().keys().hasAll(['serverUrl', 'updatedAt']) &&
+        incoming().keys().hasOnly(['serverUrl', 'updatedAt']) &&
+        isValidPrivateGateway(incoming());
+      allow update: if isValidId(docId) &&
+        isAdmin() &&
+        docId == 'gateway' &&
+        isValidPrivateGateway(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['serverUrl', 'updatedAt']);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // 5. Device-bound license keys
+    match /license_keys/{keyCode} {
+      // Any signed-in user may look up an exact key code they entered; only Admin may list all keys
+      allow get: if isValidId(keyCode) && isSignedIn();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(keyCode) &&
+        isAdmin() &&
+        incoming().code == keyCode &&
+        incoming().keys().hasAll(['code', 'label', 'maxDevices', 'banned', 'boundDeviceIds', 'boundUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['code', 'label', 'expiresAtMs', 'maxDevices', 'banned', 'boundDeviceIds', 'boundUids', 'createdAt', 'updatedAt']) &&
+        isValidLicenseKey(incoming());
+
+      allow update: if isValidId(keyCode) &&
+        isValidLicenseKey(incoming()) &&
+        incoming().code == existing().code &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            isSignedIn() &&
+            existing().banned == false &&
+            incoming().banned == existing().banned &&
+            incoming().maxDevices == existing().maxDevices &&
+            incoming().boundUids.hasAll(existing().boundUids) &&
+            incoming().boundDeviceIds.hasAll(existing().boundDeviceIds) &&
+            incoming().boundDeviceIds.size() <= existing().maxDevices &&
+            incoming().boundUids.size() <= existing().maxDevices &&
+            request.auth.uid in incoming().boundUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['boundDeviceIds', 'boundUids', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(keyCode) && isAdmin();
+    }
+  }
+}

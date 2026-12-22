@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "876443226645",
+    "project_id": "glory-apk-9f5aa",
+    "storage_bucket": "glory-apk-9f5aa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:876443226645:android:40841787ee6d0af715b41c",
+        "android_client_info": {
+          "package_name": "com.aistudio.foysalglory.kqvztm"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "876443226645-4esa95fcphktqe741jhm2up0mu077tm9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA591WxVveRuScFoOKeOiLyCxn5KmikBXo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "876443226645-4esa95fcphktqe741jhm2up0mu077tm9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

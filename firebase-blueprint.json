@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user device profile synced for admin management.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "email": { "type": "string", "description": "Verified Google account email (owner/admin only)." },
+        "displayName": { "type": "string", "description": "Google account display name." },
+        "deviceId": { "type": "string", "description": "Device identifier generated locally." },
+        "deviceName": { "type": "string", "description": "Phone manufacturer and model name." },
+        "activeKey": { "type": "string", "description": "Currently bound license key code." },
+        "note": { "type": "string", "description": "Optional admin note for this user." },
+        "banned": { "type": "boolean", "description": "Whether this user/device is banned by admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "deviceId", "deviceName", "banned", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Read-only marker document identifying extra admin UIDs.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["enabled"]
+    },
+    "PublicAppConfig": {
+      "title": "PublicAppConfig",
+      "description": "Non-sensitive live app configuration and update announcement visible to all signed-in users.",
+      "type": "object",
+      "properties": {
+        "brandTitle": { "type": "string" },
+        "telegramUrl": { "type": "string" },
+        "updateEnabled": { "type": "boolean" },
+        "forceUpdate": { "type": "boolean" },
+        "versionName": { "type": "string" },
+        "updateTitle": { "type": "string" },
+        "updateMessage": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["brandTitle", "telegramUrl", "updateEnabled", "forceUpdate", "versionName", "updateTitle", "updateMessage", "downloadUrl", "updatedAt"]
+    },
+    "PrivateGatewayConfig": {
+      "title": "PrivateGatewayConfig",
+      "description": "Admin-only backend gateway endpoint configuration hidden from regular users.",
+      "type": "object",
+      "properties": {
+        "serverUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["serverUrl", "updatedAt"]
+    },
+    "LicenseKeyDoc": {
+      "title": "LicenseKeyDoc",
+      "description": "Device-bound license key managed by admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "label": { "type": "string" },
+        "expiresAtMs": { "type": "number", "description": "Optional epoch millis expiration; omitted for lifetime." },
+        "maxDevices": { "type": "integer" },
+        "banned": { "type": "boolean" },
+        "boundDeviceIds": { "type": "array", "description": "Bounded list of bound device IDs." },
+        "boundUids": { "type": "array", "description": "Bounded list of bound Firebase UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["code", "label", "maxDevices", "banned", "boundDeviceIds", "boundUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user device record. Owner can read/create/update their device info; Admin can manage all."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Server-provisioned admin role markers."
+    },
+    "/app_config/{docId}": {
+      "schema": { "$ref": "#/entities/PublicAppConfig" },
+      "description": "Live public configuration and update notices pushed by Admin."
+    },
+    "/admin_private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateGatewayConfig" },
+      "description": "Protected gateway URL accessible strictly to Admin."
+    },
+    "/license_keys/{keyCode}": {
+      "schema": { "$ref": "#/entities/LicenseKeyDoc" },
+      "description": "License keys managed by Admin; signed-in users may fetch by exact code and bind their own device."
+    }
+  }
+}

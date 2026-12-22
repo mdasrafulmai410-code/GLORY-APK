@@ -1,0 +1,6 @@
+{
+  "name": "Foysal Glory",
+  "description": "Protected cyber-terminal console with key access gate, Telegram channel integration, admin management panel, update announcements, and encrypted vault viewer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
